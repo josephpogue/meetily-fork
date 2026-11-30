@@ -1,5 +1,7 @@
 ---
 last_reviewed: 2026-10-23
+template: code
+summary: Fork of Meetily, a Rust and web meeting recorder and notes app
 ---
 
 # Meetily fork: goal
