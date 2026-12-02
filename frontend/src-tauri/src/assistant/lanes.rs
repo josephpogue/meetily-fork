@@ -286,6 +286,29 @@ pub struct AnswerLanes {
     state: Arc<Mutex<LaneState>>,
 }
 
+/// One note-drafting turn outside any live session: a fresh `claude -p` call
+/// (no resume, no fork) with the read-only tools, used by the meeting page's
+/// Draft note.
+#[derive(Debug, Clone)]
+pub struct FreshNote {
+    /// The working folder the turn runs in (a fresh temp folder per draft).
+    pub cwd: PathBuf,
+    pub model: String,
+    pub effort: String,
+    /// Folders the read-only tools may read beside `cwd`.
+    pub read_dirs: Vec<PathBuf>,
+    /// Appended system prompt (the note prompt).
+    pub system_prompt: String,
+    pub prompt: String,
+}
+
+/// Runs `call` once through `runner` and returns the reply text, or the
+/// outcome's error.
+pub async fn fresh_note_turn(runner: &Runner, call: FreshNote) -> Result<String, String> {
+    let _ = (runner, call);
+    todo!("fresh_note_turn")
+}
+
 enum LaneTools {
     None,
     ReadOnly,

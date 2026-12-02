@@ -328,7 +328,7 @@ fn split_names(raw: &str) -> Vec<String> {
 
 /// Empty means `~/brain/wiki`, resolved here rather than at save time so a
 /// missing home directory fails the same way settings validation would.
-fn resolve_vault_root(raw: &str) -> PathBuf {
+pub(super) fn resolve_vault_root(raw: &str) -> PathBuf {
     if raw.trim().is_empty() {
         dirs::home_dir()
             .unwrap_or_else(|| PathBuf::from("/"))
@@ -341,7 +341,7 @@ fn resolve_vault_root(raw: &str) -> PathBuf {
 
 /// Empty means `[~/brain]`, matching `AssistantSettings::deep_read_dirs`'s
 /// doc comment.
-fn resolve_deep_read_dirs(raw: &str) -> Vec<PathBuf> {
+pub(super) fn resolve_deep_read_dirs(raw: &str) -> Vec<PathBuf> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
@@ -1091,7 +1091,7 @@ async fn draft_note_gated(handle: &AssistantHandle, only_if_ready: bool) -> Resu
 }
 
 /// The meeting row's name, start and recording folder.
-async fn meeting_row(pool: &SqlitePool, id: &str) -> Option<(String, chrono::DateTime<chrono::Utc>, Option<String>)> {
+pub(super) async fn meeting_row(pool: &SqlitePool, id: &str) -> Option<(String, chrono::DateTime<chrono::Utc>, Option<String>)> {
     sqlx::query_as("SELECT title, created_at, folder_path FROM meetings WHERE id = ?")
         .bind(id)
         .fetch_optional(pool)
@@ -1122,7 +1122,7 @@ async fn title_suggestions(
 }
 
 /// The suggestions for meeting `id` from its row. None when it has no row yet.
-async fn build_titles(
+pub(super) async fn build_titles(
     pool: &SqlitePool,
     id: &str,
     topic: Option<&str>,
@@ -1199,11 +1199,56 @@ async fn rename_meeting(pool: &SqlitePool, id: &str, name: &str) {
 
 /// What the vault note is built from: the meeting's rows (saved rows when the
 /// meeting was saved at Stop, else the live collector's), its title, the Brief.
-struct MeetingFacts {
-    saved_id: Option<String>,
-    rows: Vec<AssistantItem>,
-    title: Option<String>,
-    brief: String,
+pub(super) struct MeetingFacts {
+    pub(super) saved_id: Option<String>,
+    pub(super) rows: Vec<AssistantItem>,
+    pub(super) title: Option<String>,
+    pub(super) brief: String,
+}
+
+/// The facts for saved meeting `id` from the database alone (its rows, its
+/// title when not empty, the brief it was saved with); `saved_id` is `id`.
+pub(super) async fn meeting_facts_by_id(pool: &SqlitePool, id: &str) -> Result<MeetingFacts, String> {
+    let _ = (pool, id);
+    todo!("meeting_facts_by_id")
+}
+
+/// Everything one Save files from.
+pub(super) struct FileNoteInput<'a> {
+    pub(super) vault_root: &'a std::path::Path,
+    /// The note's date, "%Y-%m-%d".
+    pub(super) date: &'a str,
+    pub(super) draft: &'a NoteDraft,
+    pub(super) facts: &'a MeetingFacts,
+    pub(super) transcript: &'a str,
+    /// Already checked with `note::check_project` by the caller.
+    pub(super) project: Option<&'a str>,
+    pub(super) suggestions: Option<&'a TitleSuggestions>,
+    pub(super) title: Option<&'a TitleChoice>,
+    pub(super) dry_run: bool,
+}
+
+/// Files the note (`note::save_note`) headed by the title being applied
+/// (`name_to_apply` against `facts.title`, else `facts.title`). Only once
+/// filing succeeded: renames the meeting `facts.saved_id` to that title, then
+/// records the filing with `set_filed` unless `dry_run`. A failed filing
+/// leaves the name and the meta row alone and returns the error.
+pub(super) async fn file_note(pool: &SqlitePool, input: FileNoteInput<'_>) -> Result<SavedNote, String> {
+    let _ = (pool, input);
+    todo!("file_note")
+}
+
+/// Renames meeting `id` to the Title box's text when `name_to_apply` says so,
+/// against the name the database holds now. Does nothing without both a
+/// choice and suggestions, or when the meeting is gone. A failure is logged only.
+pub(super) async fn apply_title_choice(
+    pool: &SqlitePool,
+    id: &str,
+    suggestions: Option<&TitleSuggestions>,
+    choice: Option<&TitleChoice>,
+) {
+    let _ = (pool, id, suggestions, choice);
+    todo!("apply_title_choice")
 }
 
 async fn meeting_facts(pool: &SqlitePool, history: &super::history::HistoryHandle) -> Result<MeetingFacts, String> {
@@ -3772,3 +3817,7 @@ mod tests {
 #[cfg(test)]
 #[path = "tests/note_title_wiring.rs"]
 mod note_title_wiring;
+
+#[cfg(test)]
+#[path = "tests/note_shared.rs"]
+mod note_shared;
