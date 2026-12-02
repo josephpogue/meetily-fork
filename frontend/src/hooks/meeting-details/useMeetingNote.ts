@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { meetingAssistantService } from '@/services/meetingAssistantService';
 import type { MeetingNote } from '@/types';
 import type { NoteTitleInput } from '@/services/assistantService';
@@ -26,6 +26,9 @@ export function useMeetingNote(meetingId: string): UseMeetingNote {
   const [note, setNote] = useState<MeetingNote | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // A reply for a meeting the page has left is dropped, like getNote's below.
+  const shown = useRef(meetingId);
+  shown.current = meetingId;
 
   useEffect(() => {
     let current = true;
@@ -52,9 +55,10 @@ export function useMeetingNote(meetingId: string): UseMeetingNote {
   const draft = useCallback(async () => {
     setDraftError(null);
     try {
-      setNote(await meetingAssistantService.draftNote(meetingId));
+      const reply = await meetingAssistantService.draftNote(meetingId);
+      if (shown.current === meetingId) setNote(reply);
     } catch (error) {
-      setDraftError(String(error));
+      if (shown.current === meetingId) setDraftError(String(error));
     }
   }, [meetingId]);
 
@@ -63,7 +67,7 @@ export function useMeetingNote(meetingId: string): UseMeetingNote {
     try {
       await meetingAssistantService.saveNote(meetingId, project, title);
     } catch (error) {
-      setSaveError(String(error));
+      if (shown.current === meetingId) setSaveError(String(error));
     }
   }, [meetingId]);
 
@@ -72,7 +76,7 @@ export function useMeetingNote(meetingId: string): UseMeetingNote {
     try {
       await meetingAssistantService.discardNote(meetingId, title);
     } catch (error) {
-      setSaveError(String(error));
+      if (shown.current === meetingId) setSaveError(String(error));
     }
   }, [meetingId]);
 
