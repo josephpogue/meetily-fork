@@ -538,6 +538,7 @@ pub fn run() {
         .manage(audio::init_system_audio_state())
         .manage(summary::summary_engine::ModelManagerState(Arc::new(tokio::sync::Mutex::new(None))))
         .manage(assistant_history.clone())
+        .manage(assistant::meeting_note::new_handle())
         .manage(assistant::AssistantHandle::with_history(assistant_history))
         .setup(|_app| {
             meeting_detect::start(_app.handle());
@@ -990,6 +991,10 @@ pub fn run() {
             assistant::commands::assistant_list_vault_projects,
             assistant::commands::assistant_suggest_vault_project,
             assistant::commands::assistant_discard_note,
+            assistant::commands::assistant_meeting_note_get,
+            assistant::commands::assistant_meeting_note_draft,
+            assistant::commands::assistant_meeting_note_save,
+            assistant::commands::assistant_meeting_note_discard,
             assistant::commands::assistant_set_brief,
             assistant::commands::assistant_refresh_asks,
             assistant::commands::assistant_dismiss_ask,

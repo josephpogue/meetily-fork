@@ -4,11 +4,12 @@
 // a plain async function in core.rs; the real logic (and its tests) live
 // there, not here.
 
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use crate::state::AppState;
 
 use super::core::{self, StatusOut};
+use super::meeting_note::{self, MeetingNoteOut, NoteEnv};
 use super::lanes::CardKind;
 use super::AssistantHandle;
 
@@ -184,4 +185,40 @@ pub async fn assistant_screen_recording_allowed() -> Result<bool, String> {
 #[tauri::command]
 pub async fn assistant_open_screen_recording_settings() -> Result<(), String> {
     super::vision::permission::open_screen_recording_settings()
+}
+
+/// The page note of a saved meeting as it stands.
+#[tauri::command]
+pub async fn assistant_meeting_note_get(app: AppHandle, meeting_id: String) -> Result<MeetingNoteOut, String> {
+    meeting_note::get(&NoteEnv::from_app(&app).await?, &meeting_id).await
+}
+
+/// Starts a draft of the meeting's note; returns the drafting state, or rejects with a refusal text.
+#[tauri::command]
+pub async fn assistant_meeting_note_draft(app: AppHandle, meeting_id: String) -> Result<MeetingNoteOut, String> {
+    meeting_note::draft(&NoteEnv::from_app(&app).await?, &meeting_id).await
+}
+
+/// Files the ready page note under `project` (a vault project slug, or None).
+#[tauri::command]
+pub async fn assistant_meeting_note_save(
+    app: AppHandle,
+    meeting_id: String,
+    project: Option<String>,
+    title: Option<String>,
+    title_edited: bool,
+) -> Result<core::SavedNote, String> {
+    let title = title.map(|text| core::TitleChoice { text, edited: title_edited });
+    meeting_note::save(&NoteEnv::from_app(&app).await?, &meeting_id, project, title).await
+}
+
+#[tauri::command]
+pub async fn assistant_meeting_note_discard(
+    app: AppHandle,
+    meeting_id: String,
+    title: Option<String>,
+    title_edited: bool,
+) -> Result<(), String> {
+    let title = title.map(|text| core::TitleChoice { text, edited: title_edited });
+    meeting_note::discard(&NoteEnv::from_app(&app).await?, &meeting_id, title).await
 }
