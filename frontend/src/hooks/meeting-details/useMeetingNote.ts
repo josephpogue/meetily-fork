@@ -29,6 +29,8 @@ export function useMeetingNote(meetingId: string): UseMeetingNote {
   // A reply for a meeting the page has left is dropped, like getNote's below.
   const shown = useRef(meetingId);
   shown.current = meetingId;
+  // Events seen for the shown meeting: a draft reply older than an event is stale.
+  const events = useRef(0);
 
   useEffect(() => {
     let current = true;
@@ -41,7 +43,10 @@ export function useMeetingNote(meetingId: string): UseMeetingNote {
       () => {},
     );
     meetingAssistantService.onNote((next) => {
-      if (current && next.meetingId === meetingId) setNote(next);
+      if (current && next.meetingId === meetingId) {
+        events.current += 1;
+        setNote(next);
+      }
     }).then((off) => {
       if (current) unlisten = off;
       else off();
@@ -54,9 +59,10 @@ export function useMeetingNote(meetingId: string): UseMeetingNote {
 
   const draft = useCallback(async () => {
     setDraftError(null);
+    const seen = events.current;
     try {
       const reply = await meetingAssistantService.draftNote(meetingId);
-      if (shown.current === meetingId) setNote(reply);
+      if (shown.current === meetingId && events.current === seen) setNote(reply);
     } catch (error) {
       if (shown.current === meetingId) setDraftError(String(error));
     }

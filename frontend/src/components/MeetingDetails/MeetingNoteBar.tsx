@@ -71,7 +71,7 @@ export function MeetingNoteBar({ meetingId, onFinished }: MeetingNoteBarProps) {
         error={note.error}
         titles={note.titles}
         projects={note.projects}
-        loaded
+        loaded={note.state === 'ready'}
         suggested={note.suggestedProject}
         saveError={saveError}
         savedProject={note.savedProject}
