@@ -58,7 +58,7 @@ pub struct MeetingNoteOut {
     pub state: String,
     /// The preview (ready only; empty otherwise).
     pub markdown: String,
-    /// Failed: the reason. Ready after a refused Save: the refusal.
+    /// Failed: the reason; None in every other state.
     pub error: Option<String>,
     /// The Title box suggestions (ready only).
     pub titles: Option<TitleSuggestions>,
