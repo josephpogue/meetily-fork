@@ -303,6 +303,8 @@ pub async fn draft(env: &NoteEnv, id: &str) -> Result<MeetingNoteOut, String> {
 /// other failure makes it failed. On success the meeting is renamed when the
 /// title says so, the filing is recorded unless dry run, and it is saved.
 pub async fn save(env: &NoteEnv, id: &str, project: Option<String>, title: Option<TitleChoice>) -> Result<SavedNote, String> {
+    // The items gate orders this against item deletes, Discard and another Save.
+    let _gate = history::lock_items_gate(&env.history).await;
     let (draft, titles) = {
         let notes = env.notes.lock().unwrap();
         match notes.get(id) {
@@ -316,8 +318,16 @@ pub async fn save(env: &NoteEnv, id: &str, project: Option<String>, title: Optio
         let _ = emit(env, id).await;
         return Err(ALREADY_FILED.to_string());
     }
-    let result = file(env, id, &draft, titles.as_ref(), project.as_deref(), title.as_ref()).await;
-    let mut entry = match &result {
+    // Filing runs git and waits on it: keep that off the async workers, or it stalls the app's timers.
+    let (env_c, id_c) = (env.clone(), id.to_string());
+    let result = tokio::task::spawn_blocking(move || {
+        tokio::runtime::Handle::current()
+            .block_on(file(&env_c, &id_c, &draft, titles.as_ref(), project.as_deref(), title.as_ref()))
+    })
+    .await
+    .map_err(|e| e.to_string())
+    .and_then(|r| r);
+    let entry = match &result {
         Ok(saved) => {
             let mut e = MeetingNote::new(SAVED);
             e.saved_project = saved.project.clone();
@@ -329,9 +339,6 @@ pub async fn save(env: &NoteEnv, id: &str, project: Option<String>, title: Optio
             e
         }
     };
-    if let Some(old) = env.notes.lock().unwrap().get(id) {
-        entry.run = old.run;
-    }
     env.notes.lock().unwrap().insert(id.to_string(), entry);
     let _ = emit(env, id).await;
     result
@@ -371,6 +378,7 @@ async fn file(
 /// only), forgets the draft and emits idle. A draft still running is dropped
 /// when it lands. Never touches the meta row.
 pub async fn discard(env: &NoteEnv, id: &str, title: Option<TitleChoice>) -> Result<(), String> {
+    let _gate = history::lock_items_gate(&env.history).await;
     let removed = {
         let mut notes = env.notes.lock().unwrap();
         match notes.get(id).map(|e| e.state) {
@@ -389,6 +397,7 @@ pub async fn discard(env: &NoteEnv, id: &str, title: Option<TitleChoice>) -> Res
 /// running drafts again when it lands; a ready draft drafts again now. Any
 /// other state is left alone.
 pub async fn items_deleted(env: &NoteEnv, id: &str) {
+    let _gate = history::lock_items_gate(&env.history).await;
     let run = {
         let mut notes = env.notes.lock().unwrap();
         match notes.get_mut(id) {
@@ -546,3 +555,7 @@ async fn land(env: &NoteEnv, id: &str, reply: Result<String, String>) -> Result<
 #[cfg(test)]
 #[path = "tests/meeting_note.rs"]
 mod meeting_note_tests;
+
+#[cfg(test)]
+#[path = "tests/meeting_note_save_race.rs"]
+mod meeting_note_save_race_tests;
