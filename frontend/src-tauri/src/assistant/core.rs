@@ -970,27 +970,8 @@ fn start_draft(core: &mut AssistantCore, picker: &str) -> (String, String, u64) 
         (h.deleted_ids(), h.delete_generation())
     };
     let open_asks = open_asks_kept(&core.ask_lane, &deleted);
-    let mut draft_input = qa_log_text;
     let answered = answered_kept(&core.ask_lane, &deleted);
-    if !answered.is_empty() {
-        let list = answered
-            .iter()
-            .map(|a| format!("- {} Answer: {}", a.question, a.answer))
-            .collect::<Vec<_>>()
-            .join("\n");
-        draft_input = format!("{}\n\nQUESTIONS ANSWERED DURING THE CALL:\n{}", draft_input, list);
-    }
-    if !open_asks.is_empty() {
-        let list = open_asks
-            .iter()
-            .map(|q| format!("- {}", q))
-            .collect::<Vec<_>>()
-            .join("\n");
-        draft_input = format!("{}\n\nSUGGESTED QUESTIONS STILL OPEN AT THE END:\n{}", draft_input, list);
-    }
-    if !picker.is_empty() {
-        draft_input = format!("{}\n\n{}", draft_input, picker);
-    }
+    let draft_input = note::compose_draft_input(&qa_log_text, &answered, &open_asks, picker);
     core.session_transcript = transcript_text.clone();
     (transcript_text, draft_input, generation)
 }
@@ -1178,14 +1159,7 @@ async fn apply_title(core: &AssistantCore, pool: &SqlitePool, choice: Option<&Ti
         log::warn!("assistant: no saved meeting to rename");
         return;
     };
-    let Some((current, _, _)) = meeting_row(pool, &id).await else {
-        log::warn!("assistant: meeting {} not found, not renamed", id);
-        return;
-    };
-    let Some(name) = meeting_title::name_to_apply(suggestions, &choice.text, choice.edited, &current) else {
-        return;
-    };
-    rename_meeting(pool, &id, &name).await;
+    apply_title_choice(pool, &id, Some(suggestions), Some(choice)).await;
 }
 
 /// Renames a meeting through the title update path. A failure is logged only.
@@ -1209,8 +1183,22 @@ pub(super) struct MeetingFacts {
 /// The facts for saved meeting `id` from the database alone (its rows, its
 /// title when not empty, the brief it was saved with); `saved_id` is `id`.
 pub(super) async fn meeting_facts_by_id(pool: &SqlitePool, id: &str) -> Result<MeetingFacts, String> {
-    let _ = (pool, id);
-    todo!("meeting_facts_by_id")
+    let rows = AssistantItemsRepository::list_for_meeting(pool, id).await.map_err(|e| e.to_string())?;
+    let title = sqlx::query_scalar::<_, Option<String>>("SELECT title FROM meetings WHERE id = ?")
+        .bind(id)
+        .fetch_optional(pool)
+        .await
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .filter(|t| !t.trim().is_empty());
+    // After Stop the collector's Brief belongs to the NEXT call, so a saved
+    // meeting takes the brief it was saved with.
+    let brief = AssistantMetaRepository::get(pool, id)
+        .await
+        .map_err(|e| e.to_string())?
+        .map(|m| m.brief)
+        .unwrap_or_default();
+    Ok(MeetingFacts { saved_id: Some(id.to_string()), rows, title, brief })
 }
 
 /// Everything one Save files from.
@@ -1234,8 +1222,50 @@ pub(super) struct FileNoteInput<'a> {
 /// records the filing with `set_filed` unless `dry_run`. A failed filing
 /// leaves the name and the meta row alone and returns the error.
 pub(super) async fn file_note(pool: &SqlitePool, input: FileNoteInput<'_>) -> Result<SavedNote, String> {
-    let _ = (pool, input);
-    todo!("file_note")
+    let FileNoteInput { vault_root, date, draft, facts, transcript, project, suggestions, title, dry_run } = input;
+    // The title being applied heads the filed note; the meeting is renamed
+    // only once filing has succeeded, so a failed Save leaves its name alone.
+    let new_name = match (suggestions, title) {
+        (Some(s), Some(c)) => {
+            meeting_title::name_to_apply(s, &c.text, c.edited, facts.title.as_deref().unwrap_or_default())
+        }
+        _ => None,
+    };
+    let filed = note::save_note(note::SaveInput {
+        vault_root,
+        date,
+        draft,
+        title: new_name.as_deref().or(facts.title.as_deref()),
+        brief: &facts.brief,
+        rows: &facts.rows,
+        transcript,
+        project,
+        dry_run,
+    })?;
+    if let (Some(id), Some(name)) = (&facts.saved_id, &new_name) {
+        rename_meeting(pool, id, name).await;
+    }
+    if dry_run {
+        log::info!("assistant: dry-run, not written: {:?}", filed);
+    } else {
+        log::info!("assistant: note saved: {:?}", filed);
+        if let Some(id) = &facts.saved_id {
+            let filed_at = chrono::Utc::now().to_rfc3339();
+            if let Err(e) = AssistantMetaRepository::set_filed(
+                pool,
+                id,
+                filed.project.as_deref(),
+                &filed.note_path.to_string_lossy(),
+                &filed.transcript_path.to_string_lossy(),
+                &filed_at,
+            )
+            .await
+            {
+                log::warn!("assistant: filed the note but could not record it for {}: {}", id, e);
+            }
+        }
+    }
+    Ok(SavedNote { note_path: filed.note_path.to_string_lossy().into_owned(), project: filed.project })
 }
 
 /// Renames meeting `id` to the Title box's text when `name_to_apply` says so,
@@ -1247,8 +1277,17 @@ pub(super) async fn apply_title_choice(
     suggestions: Option<&TitleSuggestions>,
     choice: Option<&TitleChoice>,
 ) {
-    let _ = (pool, id, suggestions, choice);
-    todo!("apply_title_choice")
+    let (Some(choice), Some(suggestions)) = (choice, suggestions) else {
+        return;
+    };
+    let Some((current, _, _)) = meeting_row(pool, id).await else {
+        log::warn!("assistant: meeting {} not found, not renamed", id);
+        return;
+    };
+    let Some(name) = meeting_title::name_to_apply(suggestions, &choice.text, choice.edited, &current) else {
+        return;
+    };
+    rename_meeting(pool, id, &name).await;
 }
 
 async fn meeting_facts(pool: &SqlitePool, history: &super::history::HistoryHandle) -> Result<MeetingFacts, String> {
@@ -1261,22 +1300,7 @@ async fn meeting_facts(pool: &SqlitePool, history: &super::history::HistoryHandl
     let Some(id) = saved_id.clone() else {
         return Ok(MeetingFacts { saved_id, rows: live_rows, title: None, brief: live_brief });
     };
-    let rows = AssistantItemsRepository::list_for_meeting(pool, &id).await.map_err(|e| e.to_string())?;
-    let title = sqlx::query_scalar::<_, Option<String>>("SELECT title FROM meetings WHERE id = ?")
-        .bind(&id)
-        .fetch_optional(pool)
-        .await
-        .map_err(|e| e.to_string())?
-        .flatten()
-        .filter(|t| !t.trim().is_empty());
-    // After Stop the collector's Brief belongs to the NEXT call, so a saved
-    // meeting takes the brief it was saved with.
-    let brief = AssistantMetaRepository::get(pool, &id)
-        .await
-        .map_err(|e| e.to_string())?
-        .map(|m| m.brief)
-        .unwrap_or_default();
-    Ok(MeetingFacts { saved_id, rows, title, brief })
+    meeting_facts_by_id(pool, &id).await
 }
 
 /// Slugs of the vault's project pages, for the note bar's dropdown.
@@ -1326,58 +1350,30 @@ pub async fn save_note(
 
     let result = async {
         let facts = meeting_facts(pool, &history).await?;
-        // The title being applied heads the filed note; the meeting is renamed
-        // only once filing has succeeded, so a failed Save leaves its name alone.
-        let new_name = match (&suggestions, &title) {
-            (Some(s), Some(c)) => {
-                meeting_title::name_to_apply(s, &c.text, c.edited, facts.title.as_deref().unwrap_or_default())
-            }
-            _ => None,
-        };
-        let filed = note::save_note(note::SaveInput {
-            vault_root: &vault_root,
-            date: &date,
-            draft: &draft,
-            title: new_name.as_deref().or(facts.title.as_deref()),
-            brief: &facts.brief,
-            rows: &facts.rows,
-            transcript: &transcript_text,
-            project: project.as_deref(),
-            dry_run,
-        })?;
-        Ok::<_, String>((filed, facts.saved_id, new_name))
+        file_note(
+            pool,
+            FileNoteInput {
+                vault_root: &vault_root,
+                date: &date,
+                draft: &draft,
+                facts: &facts,
+                transcript: &transcript_text,
+                project: project.as_deref(),
+                suggestions: suggestions.as_ref(),
+                title: title.as_ref(),
+                dry_run,
+            },
+        )
+        .await
     }
     .await;
 
     match result {
-        Ok((filed, saved_id, new_name)) => {
-            if let (Some(id), Some(name)) = (&saved_id, &new_name) {
-                rename_meeting(pool, id, name).await;
-            }
-            if dry_run {
-                log::info!("assistant: dry-run, not written: {:?}", filed);
-            } else {
-                log::info!("assistant: note saved: {:?}", filed);
-                if let Some(id) = saved_id {
-                    let filed_at = chrono::Utc::now().to_rfc3339();
-                    if let Err(e) = AssistantMetaRepository::set_filed(
-                        pool,
-                        &id,
-                        filed.project.as_deref(),
-                        &filed.note_path.to_string_lossy(),
-                        &filed.transcript_path.to_string_lossy(),
-                        &filed_at,
-                    )
-                    .await
-                    {
-                        log::warn!("assistant: filed the note but could not record it for {}: {}", id, e);
-                    }
-                }
-            }
+        Ok(saved) => {
             core.note_state = NoteState::Saved;
             core.note_error = None;
             core.emit_note();
-            Ok(SavedNote { note_path: filed.note_path.to_string_lossy().into_owned(), project: filed.project })
+            Ok(saved)
         }
         Err(e) => {
             core.note_state = NoteState::Failed;

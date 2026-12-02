@@ -272,8 +272,10 @@ pub fn qa_log_from_rows(rows: &[AssistantItem]) -> String {
 /// The open questions a saved meeting ended with: rows of kind question or
 /// for_you whose answer is empty, in row order. To-dos never appear.
 pub fn open_from_rows(rows: &[AssistantItem]) -> Vec<String> {
-    let _ = rows;
-    todo!("open_from_rows")
+    rows.iter()
+        .filter(|r| matches!(r.kind.as_str(), "question" | "for_you") && r.answer.trim().is_empty())
+        .map(|r| r.question.clone())
+        .collect()
 }
 
 /// The Q&A LOG part of a note draft's prompt: the Q&A log, then the answered
@@ -281,8 +283,23 @@ pub fn open_from_rows(rows: &[AssistantItem]) -> Vec<String> {
 /// when it has content. The live draft and the meeting page's draft both
 /// build their input here.
 pub fn compose_draft_input(qa_log: &str, answered: &[AnsweredItem], open: &[String], picker: &str) -> String {
-    let _ = (qa_log, answered, open, picker);
-    todo!("compose_draft_input")
+    let mut out = qa_log.to_string();
+    if !answered.is_empty() {
+        let list = answered
+            .iter()
+            .map(|a| format!("- {} Answer: {}", a.question, a.answer))
+            .collect::<Vec<_>>()
+            .join("\n");
+        out = format!("{}\n\nQUESTIONS ANSWERED DURING THE CALL:\n{}", out, list);
+    }
+    if !open.is_empty() {
+        let list = open.iter().map(|q| format!("- {}", q)).collect::<Vec<_>>().join("\n");
+        out = format!("{}\n\nSUGGESTED QUESTIONS STILL OPEN AT THE END:\n{}", out, list);
+    }
+    if !picker.is_empty() {
+        out = format!("{}\n\n{}", out, picker);
+    }
+    out
 }
 
 /// `## Answered questions` then `## Q&A log`, each only when it has content,
