@@ -305,8 +305,23 @@ pub struct FreshNote {
 /// Runs `call` once through `runner` and returns the reply text, or the
 /// outcome's error.
 pub async fn fresh_note_turn(runner: &Runner, call: FreshNote) -> Result<String, String> {
-    let _ = (runner, call);
-    todo!("fresh_note_turn")
+    let turn = build_turn(LaneCall {
+        lane_id: None,
+        model: call.model,
+        effort: call.effort,
+        system_prompt: call.system_prompt,
+        tools: LaneTools::ReadOnly,
+        fork: false,
+        cwd: call.cwd,
+        add_dirs: call.read_dirs,
+        prompt: call.prompt,
+        partial: false,
+    });
+    let outcome = (runner)(turn, Box::new(|_| {}), Box::new(|_| {})).await;
+    match outcome.error {
+        Some(e) => Err(e),
+        None => Ok(outcome.text),
+    }
 }
 
 enum LaneTools {
@@ -315,7 +330,8 @@ enum LaneTools {
 }
 
 struct LaneCall {
-    lane_id: String,
+    /// The session to resume; None for a fresh turn.
+    lane_id: Option<String>,
     model: String,
     effort: String,
     system_prompt: String,
@@ -333,7 +349,7 @@ fn build_turn(call: LaneCall) -> ClaudeTurn {
         cwd: call.cwd,
         model: Some(call.model),
         effort: Some(call.effort),
-        resume: Some(call.lane_id),
+        resume: call.lane_id,
         fork: call.fork,
         append_system_prompt: Some(call.system_prompt),
         partial: call.partial,
@@ -765,7 +781,7 @@ impl AnswerLanes {
             (fork, take_brief_update(&mut *s, Lane::Fast, fork), frames)
         };
         let fast_turn = build_turn(LaneCall {
-            lane_id: fast_id,
+            lane_id: Some(fast_id),
             model: cfg.fast_model.clone(),
             effort: cfg.fast_effort.clone(),
             system_prompt: FAST_PROMPT.to_string(),
@@ -812,7 +828,7 @@ impl AnswerLanes {
             (fork, take_brief_update(&mut *s, Lane::Deep, fork), frames)
         };
         let deep_turn = build_turn(LaneCall {
-            lane_id: deep_id,
+            lane_id: Some(deep_id),
             model: cfg.deep_model.clone(),
             effort: cfg.deep_effort.clone(),
             system_prompt: DEEP_PROMPT.to_string(),
@@ -914,7 +930,7 @@ impl AnswerLanes {
             (fork, take_brief_update(&mut *s, Lane::Fast, fork), frames)
         };
         let turn = build_turn(LaneCall {
-            lane_id: fast_id,
+            lane_id: Some(fast_id),
             model: cfg.fast_model.clone(),
             effort: cfg.fast_effort.clone(),
             system_prompt: FAST_PROMPT.to_string(),
@@ -1011,7 +1027,7 @@ impl AnswerLanes {
         };
         let prompt = build_prompt(has_frames);
         let turn = build_turn(LaneCall {
-            lane_id: deep_id,
+            lane_id: Some(deep_id),
             model: cfg.deep_model.clone(),
             effort: cfg.deep_effort.clone(),
             system_prompt: system_prompt.unwrap_or_else(|| cfg.note_prompt.clone()),
