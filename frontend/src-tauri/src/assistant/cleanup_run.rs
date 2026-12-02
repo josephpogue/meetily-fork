@@ -137,12 +137,7 @@ pub async fn retry(app: AppHandle<Wry>, pool: &SqlitePool, meeting_id: &str) -> 
     }
     let settings = AssistantSettings::load(pool).await.map_err(|e| e.to_string())?;
     let bin = settings::resolve_claude_binary(&settings).ok_or("The claude program was not found.")?;
-    let transcript = sqlx::query_scalar::<_, String>("SELECT transcript FROM transcripts WHERE meeting_id = ? ORDER BY timestamp")
-        .bind(meeting_id)
-        .fetch_all(pool)
-        .await
-        .map_err(|e| e.to_string())?
-        .join("\n");
+    let transcript = history::saved_transcript(pool, meeting_id).await?;
     // Every picture the saved session was not sent rides along with the fork,
     // the same set the first run attached.
     let unsent: Vec<(CallApp, PathBuf, i64)> = cleanup::unsent(&pictures, &session)

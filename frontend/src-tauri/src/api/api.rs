@@ -831,19 +831,25 @@ pub async fn api_delete_meeting_assistant(
 /// `{ ids }` (every live id of the removed items) tells the panel to hide them.
 /// Returns the rows deleted.
 #[tauri::command]
-pub async fn api_delete_meeting_assistant_items<R: Runtime>(
-    app: AppHandle<R>,
+pub async fn api_delete_meeting_assistant_items(
+    app: AppHandle,
     state: tauri::State<'_, AppState>,
     handle: tauri::State<'_, crate::assistant::AssistantHandle>,
     meeting_id: String,
     ids: Vec<String>,
 ) -> Result<u32, String> {
-    crate::assistant::core::delete_past_items(handle.inner(), state.db_manager.pool(), &meeting_id, ids, |live_ids| {
+    let n = crate::assistant::core::delete_past_items(handle.inner(), state.db_manager.pool(), &meeting_id, ids, |live_ids| {
         if let Err(e) = app.emit("assistant-items-deleted", serde_json::json!({ "ids": live_ids })) {
             log::warn!("assistant: failed to emit assistant-items-deleted: {}", e);
         }
     })
-    .await
+    .await?;
+    // A page note drafted from these items drafts again without them.
+    match crate::assistant::meeting_note::NoteEnv::from_app(&app).await {
+        Ok(env) => crate::assistant::meeting_note::items_deleted(&env, &meeting_id).await,
+        Err(e) => log::warn!("assistant: could not update the page note after deleting items: {}", e),
+    }
+    Ok(n)
 }
 
 #[tauri::command]
