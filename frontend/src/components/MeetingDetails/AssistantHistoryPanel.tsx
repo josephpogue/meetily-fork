@@ -281,7 +281,9 @@ const loadMeta = (meetingId: string) =>
   });
 
 /** What the live assistant showed during one past call, in call-time order, with a way to select and delete it. */
-export function AssistantHistoryPanel({ meetingId }: { meetingId: string }) {
+/** `reloadKey`: a new value reloads the items and the meta (after a page Save or Discard). */
+export function AssistantHistoryPanel({ meetingId, reloadKey }: { meetingId: string; reloadKey?: number }) {
+  void reloadKey;
   const [items, setItems] = useState<MeetingAssistantItem[]>([]);
   const [meta, setMeta] = useState<MeetingAssistantMeta>(EMPTY_META);
   const [state, setState] = useState<LoadState>('loading');

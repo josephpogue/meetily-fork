@@ -8,6 +8,8 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useSidebar } from '@/components/Sidebar/SidebarProvider';
 import { useAssistant } from '@/contexts/AssistantContext';
 import { titleBoxText } from './noteTitle';
+import type { TitleSuggestions } from './noteTitle';
+import type { NoteTitleInput } from '@/services/assistantService';
 
 // Styled explicitly (not via the Tailwind typography plugin, whose availability
 // is ambiguous here: the repo carries both tailwind.config.js and .ts, and only
@@ -27,6 +29,38 @@ const markdownComponents: Components = {
     </a>
   ),
 };
+
+/** What the note bar shows and does, without any wiring to a backend. */
+export interface NoteBarViewProps {
+  state: 'idle' | 'drafting' | 'ready' | 'saved' | 'failed';
+  markdown: string;
+  /** The failed state's text; null shows 'Note drafting failed.'. */
+  error: string | null;
+  titles: TitleSuggestions | null;
+  /** The vault's project slugs; null when they could not be read. */
+  projects: string[] | null;
+  /** False until `projects` and `suggested` are known; Save stays disabled until then. */
+  loaded: boolean;
+  /** The writer's pick, only when it is on `projects`. */
+  suggested: string | null;
+  /** Shown as 'Could not save the note: <text>' under Save and Discard. */
+  saveError: string | null;
+  /** Saved: the project (string), no project (null), or unknown (undefined). */
+  savedProject: string | null | undefined;
+  onDraft: () => void;
+  onSave: (project: string | null, title: NoteTitleInput | null) => void | Promise<void>;
+  onDiscard: (title: NoteTitleInput | null) => void | Promise<void>;
+}
+
+/**
+ * The note bar's markup and its own Title and Project choices: the choice
+ * starts at `suggested` once loaded, Joseph's pick and typed title survive a
+ * redraft, and both reset when `state` goes back to idle.
+ */
+export function NoteBarView(props: NoteBarViewProps): JSX.Element {
+  void props;
+  throw new Error('not implemented');
+}
 
 /**
  * End-of-meeting note flow: Draft note -> preview -> Save / Discard.
