@@ -335,7 +335,7 @@ export interface MeetingNote {
   state: 'idle' | 'drafting' | 'ready' | 'failed' | 'saved' | 'filed';
   /** The preview; '' unless ready. */
   markdown: string;
-  /** Failed: the reason. Ready after a refused Save: the refusal. */
+  /** Failed: the reason; null in every other state. */
   error: string | null;
   /** What the Title box can show; null when there is no title to offer. */
   titles: TitleSuggestions | null;
