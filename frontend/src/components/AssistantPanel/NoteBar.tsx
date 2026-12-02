@@ -57,42 +57,18 @@ export interface NoteBarViewProps {
  * starts at `suggested` once loaded, Joseph's pick and typed title survive a
  * redraft, and both reset when `state` goes back to idle.
  */
-export function NoteBarView(props: NoteBarViewProps): JSX.Element {
-  void props;
-  throw new Error('not implemented');
-}
-
-/**
- * End-of-meeting note flow: Draft note -> preview -> Save / Discard.
- * Save is the only write; nothing else in the panel writes anywhere.
- */
-export function NoteBar() {
-  const {
-    note,
-    draftNote,
-    saveNote,
-    savedNoteProject,
-    saveNoteError,
-    listVaultProjects,
-    suggestVaultProject,
-    discardNote,
-  } = useAssistant();
-  const [projects, setProjects] = useState<string[]>([]);
-  const [suggested, setSuggested] = useState<string | null>(null);
-  // '' is "No project". Set to the suggestion when the list loads, unless Joseph
-  // already picked for this note: his pick survives a background redraft (a
-  // delete after Draft note) and resets only when the note goes back to idle.
+export function NoteBarView({
+  state, markdown, error, titles, projects, loaded, suggested, saveError, savedProject, onDraft, onSave, onDiscard,
+}: NoteBarViewProps) {
+  // '' is "No project". Set to the suggestion once loaded, unless Joseph already
+  // picked for this note: his pick survives a background redraft and resets only
+  // when the note goes back to idle.
   const [choice, setChoice] = useState('');
   const picked = useRef(false);
-  // Joseph's own Title text, or null while the box shows the suggestion. It
-  // survives a background redraft and resets when the note goes back to idle.
+  // Joseph's own Title text, or null while the box shows the suggestion.
   const [editedTitle, setEditedTitle] = useState<string | null>(null);
-  const { refetchMeetings } = useSidebar();
-  const [loaded, setLoaded] = useState(false);
-  const [listFailed, setListFailed] = useState(false);
 
-  const ready = note.state === 'ready';
-  const idle = note.state === 'idle';
+  const idle = state === 'idle';
   useEffect(() => {
     if (!idle) return;
     picked.current = false;
@@ -101,41 +77,18 @@ export function NoteBar() {
   }, [idle]);
 
   useEffect(() => {
-    if (!ready) return;
-    let cancelled = false;
-    setLoaded(false);
-    Promise.all([listVaultProjects(), suggestVaultProject()]).then(([list, suggestion]) => {
-      if (cancelled) return;
-      const all = list ?? [];
-      const pick = suggestion && all.includes(suggestion) ? suggestion : null;
-      setProjects(all);
-      setListFailed(list === null);
-      setSuggested(pick);
-      setChoice((current) => (picked.current && (current === '' || all.includes(current)) ? current : (pick ?? '')));
-      setLoaded(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [ready, listVaultProjects, suggestVaultProject]);
+    if (!loaded) return;
+    const all = projects ?? [];
+    setChoice((current) => (picked.current && (current === '' || all.includes(current)) ? current : (suggested ?? '')));
+  }, [loaded, projects, suggested]);
 
-  const titles = note.titles;
   const titleText = titles ? titleBoxText(titles, choice, editedTitle) : '';
   const titleInput = titles ? { text: titleText, edited: editedTitle !== null } : null;
-  // Save and Discard rename the meeting in the app; the sidebar list follows.
-  const saveAndRefresh = async () => {
-    await saveNote(choice === '' ? null : choice, titleInput);
-    void refetchMeetings();
-  };
-  const discardAndRefresh = async () => {
-    await discardNote(titleInput);
-    void refetchMeetings();
-  };
-
-  const others = projects.filter((slug) => slug !== suggested);
-  const hint = listFailed
+  const all = projects ?? [];
+  const others = all.filter((slug) => slug !== suggested);
+  const hint = projects === null
     ? 'Could not read the vault projects. Save keeps the note without a project.'
-    : loaded && projects.length === 0
+    : loaded && all.length === 0
       ? 'No vault projects found. Save keeps the note without a project.'
       : choice === ''
         ? 'Save keeps the note without a project.'
@@ -145,24 +98,24 @@ export function NoteBar() {
 
   return (
     <div className="border-t border-gray-200 bg-gray-50 p-3">
-      {note.state === 'idle' && (
-        <Button variant="outline" size="sm" className="w-full" onClick={draftNote}>
+      {state === 'idle' && (
+        <Button variant="outline" size="sm" className="w-full" onClick={onDraft}>
           <FileText className="h-4 w-4" />
           Draft note
         </Button>
       )}
 
-      {note.state === 'drafting' && (
+      {state === 'drafting' && (
         <div className="flex items-center justify-center gap-2 py-2 text-sm text-gray-500">
           <Loader2 className="h-4 w-4 animate-spin" />
           Drafting note...
         </div>
       )}
 
-      {note.state === 'ready' && (
+      {state === 'ready' && (
         <div className="space-y-2">
           <ScrollArea className="h-40 rounded-md border border-gray-200 bg-white p-3">
-            <ReactMarkdown components={markdownComponents}>{note.markdown}</ReactMarkdown>
+            <ReactMarkdown components={markdownComponents}>{markdown}</ReactMarkdown>
           </ScrollArea>
           {titles && (
             <div className="flex items-center gap-2">
@@ -230,28 +183,28 @@ export function NoteBar() {
               size="sm"
               className="flex-1"
               disabled={!loaded}
-              onClick={saveAndRefresh}
+              onClick={() => onSave(choice === '' ? null : choice, titleInput)}
             >
               <Check className="h-4 w-4" />
               Save
             </Button>
-            <Button variant="outline" size="sm" className="flex-1" onClick={discardAndRefresh}>
+            <Button variant="outline" size="sm" className="flex-1" onClick={() => onDiscard(titleInput)}>
               <X className="h-4 w-4" />
               Discard
             </Button>
           </div>
-          {saveNoteError && <p className="text-sm text-red-600">{`Could not save the note: ${saveNoteError}`}</p>}
+          {saveError && <p className="text-sm text-red-600">{`Could not save the note: ${saveError}`}</p>}
         </div>
       )}
 
-      {note.state === 'saved' && (
+      {state === 'saved' && (
         <p role="status" className="flex items-center justify-center gap-1.5 text-sm text-green-700">
           <Check className="h-4 w-4" />
-          {typeof savedNoteProject === 'string' ? (
+          {typeof savedProject === 'string' ? (
             <span>
-              Note saved to <b className="font-semibold">{savedNoteProject}</b>.
+              Note saved to <b className="font-semibold">{savedProject}</b>.
             </span>
-          ) : savedNoteProject === null ? (
+          ) : savedProject === null ? (
             <span>Note saved, no project.</span>
           ) : (
             <span>Note saved.</span>
@@ -259,14 +212,77 @@ export function NoteBar() {
         </p>
       )}
 
-      {note.state === 'failed' && (
+      {state === 'failed' && (
         <div className="space-y-2">
-          <p className="text-sm text-red-600">{note.error || 'Note drafting failed.'}</p>
-          <Button variant="outline" size="sm" className="w-full" onClick={draftNote}>
+          <p className="text-sm text-red-600">{error || 'Note drafting failed.'}</p>
+          <Button variant="outline" size="sm" className="w-full" onClick={onDraft}>
             Try again
           </Button>
         </div>
       )}
     </div>
+  );
+}
+
+
+/**
+ * End-of-meeting note flow: Draft note -> preview -> Save / Discard.
+ * Save is the only write; nothing else in the panel writes anywhere.
+ */
+export function NoteBar() {
+  const {
+    note,
+    draftNote,
+    saveNote,
+    savedNoteProject,
+    saveNoteError,
+    listVaultProjects,
+    suggestVaultProject,
+    discardNote,
+  } = useAssistant();
+  const [projects, setProjects] = useState<string[] | null>([]);
+  const [suggested, setSuggested] = useState<string | null>(null);
+  const { refetchMeetings } = useSidebar();
+  const [loaded, setLoaded] = useState(false);
+
+  const ready = note.state === 'ready';
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    setLoaded(false);
+    Promise.all([listVaultProjects(), suggestVaultProject()]).then(([list, suggestion]) => {
+      if (cancelled) return;
+      const all = list ?? [];
+      setProjects(list === null ? null : all);
+      setSuggested(suggestion && all.includes(suggestion) ? suggestion : null);
+      setLoaded(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, listVaultProjects, suggestVaultProject]);
+
+  // Save and Discard rename the meeting in the app; the sidebar list follows.
+  return (
+    <NoteBarView
+      state={note.state}
+      markdown={note.markdown}
+      error={note.error}
+      titles={note.titles}
+      projects={projects}
+      loaded={loaded}
+      suggested={suggested}
+      saveError={saveNoteError}
+      savedProject={savedNoteProject}
+      onDraft={draftNote}
+      onSave={async (project, title) => {
+        await saveNote(project, title);
+        void refetchMeetings();
+      }}
+      onDiscard={async (title) => {
+        await discardNote(title);
+        void refetchMeetings();
+      }}
+    />
   );
 }

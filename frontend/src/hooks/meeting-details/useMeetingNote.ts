@@ -1,5 +1,7 @@
 'use client';
 
+import { useCallback, useEffect, useState } from 'react';
+import { meetingAssistantService } from '@/services/meetingAssistantService';
 import type { MeetingNote } from '@/types';
 import type { NoteTitleInput } from '@/services/assistantService';
 
@@ -21,6 +23,58 @@ export interface UseMeetingNote {
  * never changes `note` on its own (only a getNote, draftNote reply or event does).
  */
 export function useMeetingNote(meetingId: string): UseMeetingNote {
-  void meetingId;
-  throw new Error('not implemented');
+  const [note, setNote] = useState<MeetingNote | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    let unlisten: (() => void) | null = null;
+    setNote(null);
+    setDraftError(null);
+    setSaveError(null);
+    meetingAssistantService.getNote(meetingId).then(
+      (loaded) => { if (current) setNote((now) => now ?? loaded); },
+      () => {},
+    );
+    meetingAssistantService.onNote((next) => {
+      if (current && next.meetingId === meetingId) setNote(next);
+    }).then((off) => {
+      if (current) unlisten = off;
+      else off();
+    });
+    return () => {
+      current = false;
+      unlisten?.();
+    };
+  }, [meetingId]);
+
+  const draft = useCallback(async () => {
+    setDraftError(null);
+    try {
+      setNote(await meetingAssistantService.draftNote(meetingId));
+    } catch (error) {
+      setDraftError(String(error));
+    }
+  }, [meetingId]);
+
+  const save = useCallback(async (project: string | null, title: NoteTitleInput | null) => {
+    setSaveError(null);
+    try {
+      await meetingAssistantService.saveNote(meetingId, project, title);
+    } catch (error) {
+      setSaveError(String(error));
+    }
+  }, [meetingId]);
+
+  const discard = useCallback(async (title: NoteTitleInput | null) => {
+    setSaveError(null);
+    try {
+      await meetingAssistantService.discardNote(meetingId, title);
+    } catch (error) {
+      setSaveError(String(error));
+    }
+  }, [meetingId]);
+
+  return { note, draftError, saveError, draft, save, discard };
 }

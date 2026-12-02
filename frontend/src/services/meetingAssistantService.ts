@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { UnlistenFn } from '@tauri-apps/api/event';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { MeetingAssistantItem, MeetingAssistantMeta, MeetingNote } from '@/types';
 import type { NoteTitleInput, SavedNote } from '@/services/assistantService';
 
@@ -22,31 +22,30 @@ export const meetingAssistantService = {
 
   /** The meeting's page note as it stands (assistant_meeting_note_get). */
   getNote(meetingId: string): Promise<MeetingNote> {
-    void meetingId;
-    throw new Error('not implemented');
+    return invoke<MeetingNote>('assistant_meeting_note_get', { meetingId });
   },
 
   /** Draft note (assistant_meeting_note_draft); rejects with the refusal text. */
   draftNote(meetingId: string): Promise<MeetingNote> {
-    void meetingId;
-    throw new Error('not implemented');
+    return invoke<MeetingNote>('assistant_meeting_note_draft', { meetingId });
   },
 
   /** Save (assistant_meeting_note_save) with { meetingId, project, title, titleEdited }. */
   saveNote(meetingId: string, project: string | null, title: NoteTitleInput | null): Promise<SavedNote> {
-    void meetingId; void project; void title;
-    throw new Error('not implemented');
+    return invoke<SavedNote>('assistant_meeting_note_save', {
+      meetingId, project, title: title?.text ?? null, titleEdited: title?.edited ?? false,
+    });
   },
 
   /** Discard (assistant_meeting_note_discard) with { meetingId, title, titleEdited }. */
   discardNote(meetingId: string, title: NoteTitleInput | null): Promise<void> {
-    void meetingId; void title;
-    throw new Error('not implemented');
+    return invoke<void>('assistant_meeting_note_discard', {
+      meetingId, title: title?.text ?? null, titleEdited: title?.edited ?? false,
+    });
   },
 
   /** Listens for "assistant-meeting-note" (every meeting's; callers filter by meetingId). */
   onNote(callback: (note: MeetingNote) => void): Promise<UnlistenFn> {
-    void callback;
-    throw new Error('not implemented');
+    return listen<MeetingNote>('assistant-meeting-note', (event) => callback(event.payload));
   },
 };
