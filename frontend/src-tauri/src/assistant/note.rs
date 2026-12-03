@@ -138,7 +138,7 @@ fn title_from_slug(slug: &str) -> String {
 // ---------------------------------------------------------------------
 
 fn projects_dir(vault_root: &Path) -> PathBuf {
-    vault_root.join("Wiki").join("Projects")
+    vault_root.join("wiki").join("Projects")
 }
 
 fn is_project_slug(name: &str) -> bool {
@@ -147,7 +147,7 @@ fn is_project_slug(name: &str) -> bool {
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-/// Slugs of the main pages in `<vault_root>/Wiki/Projects/*.md`, sorted,
+/// Slugs of the main pages in `<vault_root>/wiki/Projects/*.md`, sorted,
 /// kebab-case names only. A page is a sub-page, and left out, when two or more
 /// other pages' slugs plus "-" are prefixes of its slug: `broadcom` groups the
 /// client pages (`broadcom-pnc-bank`), which own their sub-pages
@@ -406,7 +406,7 @@ fn with_meeting_link(page: &str, date: &str, title: &str, stem: &str) -> Option<
 /// Files the meeting in the vault: `_sources/meetings/<date>-<slug>.md` and its
 /// `_transcript.md`, a `## Meetings` link on the chosen project's page, and one
 /// local git commit of exactly those files. A project that is not a page in
-/// `Wiki/Projects/` is refused before anything is written. `dry_run` writes and
+/// `wiki/Projects/` is refused before anything is written. `dry_run` writes and
 /// commits nothing and returns the paths it would have written. A git failure
 /// comes back as `Err`, never a panic.
 pub fn save_note(input: SaveInput) -> Result<Filed, String> {
