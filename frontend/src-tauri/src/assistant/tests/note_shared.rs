@@ -55,9 +55,9 @@ fn answered(question: &str, answer: &str) -> AnsweredItem {
 // ---------------------------------------------------------------------
 
 #[test]
-fn startup_context_names_the_lowercase_wiki_paths_never_the_uppercase_folder() {
+fn startup_context_reads_and_names_the_brain_vault_wiki_paths_never_the_old_root() {
     let home = tempfile::tempdir().unwrap();
-    let wiki = home.path().join("brain/wiki/wiki");
+    let wiki = home.path().join("brain/vault/wiki");
     std::fs::create_dir_all(wiki.join("Projects")).unwrap();
     std::fs::write(wiki.join("index.md"), "- [[Projects/fesco]] FESCO\n").unwrap();
     std::fs::write(wiki.join("Projects/fesco.md"), "FESCO PAGE TEXT\n").unwrap();
@@ -67,9 +67,22 @@ fn startup_context_names_the_lowercase_wiki_paths_never_the_uppercase_folder() {
 
     assert_eq!(slug.as_deref(), Some("fesco"));
     assert!(text.contains("FESCO PAGE TEXT"), "{text}");
-    assert!(text.contains("brain/wiki/wiki/index.md"), "{text}");
-    assert!(text.contains("brain/wiki/wiki/Projects/fesco.md"), "{text}");
-    assert!(!text.contains("brain/wiki/Wiki"), "{text}");
+    assert!(text.contains("brain/vault/wiki/index.md"), "{text}");
+    assert!(text.contains("brain/vault/wiki/Projects/fesco.md"), "{text}");
+    assert!(!text.contains("brain/wiki/"), "{text}");
+}
+
+#[test]
+fn resolve_vault_root_blank_or_spaces_gives_the_default_brain_vault_folder() {
+    let default = dirs::home_dir().unwrap().join("brain").join("vault");
+    assert_eq!(super::resolve_vault_root(""), default);
+    assert_eq!(super::resolve_vault_root("   "), default);
+    assert_eq!(super::resolve_vault_root(" \t\n "), default);
+}
+
+#[test]
+fn resolve_vault_root_keeps_a_set_path_unchanged() {
+    assert_eq!(super::resolve_vault_root("/x/y"), std::path::PathBuf::from("/x/y"));
 }
 
 #[test]

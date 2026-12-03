@@ -89,7 +89,7 @@ Hotkeys via `tauri-plugin-global-shortcut` (add the plugin): Option-A voice ask,
 
 ## Notes (`assistant/note.rs`)
 
-On demand after recording stops: one deep-lineage fork turn with the note prompt over the full labeled transcript. Preview in the panel. Save writes two files under `~/brain/wiki/_sources/meetings/`: `YYYY-MM-DD-<slug>.md` (summary, decisions, action items, open questions, Q&A log from the card history) and `YYYY-MM-DD-<slug>_transcript.md` (full You/Them transcript), then commits both in the vault repo. Vault root from settings, `--dry-run` env override for tests. Meetily's own SQLite meeting save is untouched and still happens.
+On demand after recording stops: one deep-lineage fork turn with the note prompt over the full labeled transcript. Preview in the panel. Save writes two files under `~/brain/vault/_sources/meetings/`: `YYYY-MM-DD-<slug>.md` (summary, decisions, action items, open questions, Q&A log from the card history) and `YYYY-MM-DD-<slug>_transcript.md` (full You/Them transcript), then commits both in the vault repo. Vault root from settings, `--dry-run` env override for tests. Meetily's own SQLite meeting save is untouched and still happens.
 
 ## Settings
 

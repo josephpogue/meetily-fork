@@ -91,11 +91,11 @@ fn project_dir_name(home: &Path) -> String {
 }
 
 fn index_path(home: &Path) -> PathBuf {
-    home.join("brain/wiki/wiki/index.md")
+    home.join("brain/vault/wiki/index.md")
 }
 
 fn page_path(home: &Path, slug: &str) -> PathBuf {
-    home.join("brain/wiki/wiki/Projects").join(format!("{slug}.md"))
+    home.join("brain/vault/wiki/Projects").join(format!("{slug}.md"))
 }
 
 impl Startup {
