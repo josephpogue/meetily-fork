@@ -959,9 +959,9 @@ mod tests {
         assert_eq!(
             files,
             vec![
-                "wiki/Projects/broadcom-pnc-bank.md",
                 "_sources/meetings/2026-10-21-pnc-sync.md",
-                "_sources/meetings/2026-10-21-pnc-sync_transcript.md"
+                "_sources/meetings/2026-10-21-pnc-sync_transcript.md",
+                "wiki/Projects/broadcom-pnc-bank.md"
             ]
         );
         assert_eq!(git(root, &["log", "-1", "--format=%s"]).trim(), "Meeting note: pnc-sync");
