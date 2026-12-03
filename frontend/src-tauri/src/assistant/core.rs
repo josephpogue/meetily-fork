@@ -326,14 +326,14 @@ fn split_names(raw: &str) -> Vec<String> {
         .collect()
 }
 
-/// Empty means `~/brain/wiki`, resolved here rather than at save time so a
+/// Empty means `~/brain/vault`, resolved here rather than at save time so a
 /// missing home directory fails the same way settings validation would.
 pub(super) fn resolve_vault_root(raw: &str) -> PathBuf {
     if raw.trim().is_empty() {
         dirs::home_dir()
             .unwrap_or_else(|| PathBuf::from("/"))
             .join("brain")
-            .join("wiki")
+            .join("vault")
     } else {
         PathBuf::from(raw.trim())
     }
@@ -2478,7 +2478,7 @@ mod tests {
     #[tokio::test]
     async fn a_brief_set_while_the_lanes_open_becomes_the_session_brief() {
         let home = std::env::temp_dir().join(format!("core-brief-race-{}", uuid::Uuid::new_v4()));
-        let wiki = home.join("brain/wiki/wiki");
+        let wiki = home.join("brain/vault/wiki");
         std::fs::create_dir_all(wiki.join("Projects")).unwrap();
         std::fs::write(wiki.join("index.md"), "[[Projects/fesco]]").unwrap();
         std::fs::write(wiki.join("Projects/fesco.md"), "FESCO PAGE TEXT").unwrap();
@@ -2568,7 +2568,7 @@ mod tests {
     #[tokio::test]
     async fn a_brief_cleared_while_the_lanes_open_wins() {
         let home = std::env::temp_dir().join(format!("core-brief-clear-{}", uuid::Uuid::new_v4()));
-        let wiki = home.join("brain/wiki/wiki");
+        let wiki = home.join("brain/vault/wiki");
         std::fs::create_dir_all(wiki.join("Projects")).unwrap();
         std::fs::write(wiki.join("index.md"), "[[Projects/fesco]]").unwrap();
         std::fs::write(wiki.join("Projects/fesco.md"), "FESCO PAGE TEXT").unwrap();

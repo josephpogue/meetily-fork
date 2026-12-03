@@ -305,7 +305,7 @@ export function AssistantSettings() {
             id="vault-root"
             value={settings.vaultRoot}
             onChange={(e) => update('vaultRoot', e.target.value)}
-            placeholder="~/brain/wiki"
+            placeholder="~/brain/vault"
           />
           <p className="mt-1 text-xs text-gray-500">Where end-of-meeting notes get saved. Blank uses the default.</p>
         </div>

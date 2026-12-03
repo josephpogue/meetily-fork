@@ -1,7 +1,7 @@
 // assistant/settings.rs
 //
 // Single-row assistant_settings table, plus claude binary resolution and probing.
-// vault_root empty means ~/brain/wiki resolved at use time; deep_read_dirs empty means ~/brain.
+// vault_root empty means ~/brain/vault resolved at use time; deep_read_dirs empty means ~/brain.
 
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, SqlitePool};

@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS assistant_settings (
 INSERT OR IGNORE INTO assistant_settings (id) VALUES ('1');
 ```
 
-`vault_root` empty means `~/brain/wiki` resolved at use time; `deep_read_dirs` empty means `~/brain`.
+`vault_root` empty means `~/brain/vault` resolved at use time; `deep_read_dirs` empty means `~/brain`.
 - [ ] **Step 2: Failing test** for defaults round-trip in `settings.rs` (sqlx in-memory or the repo's test-db idiom; follow `database/repositories/setting.rs` patterns):
 
 ```rust

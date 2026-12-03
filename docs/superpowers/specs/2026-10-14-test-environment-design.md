@@ -1,7 +1,7 @@
 # Test environment design: fresh test Macs and the user-mock agent
 
 Date: 2026-10-14. Approved in conversation the same day; this file is the written spec for review.
-Research behind it: `~/brain/wiki/_sources/research/2026-10-14-software-factory-test-environments-homelab-macos.md`.
+Research behind it: `~/brain/vault/_sources/research/2026-10-14-software-factory-test-environments-homelab-macos.md`.
 
 ## Goal
 
