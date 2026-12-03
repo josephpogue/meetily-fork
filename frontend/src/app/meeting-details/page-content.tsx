@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { TranscriptPanel } from '@/components/MeetingDetails/TranscriptPanel';
 import { SummaryPanel } from '@/components/MeetingDetails/SummaryPanel';
 import { MeetingSavedHeader } from '@/components/MeetingSaved';
+import { MeetingNoteBar } from '@/components/MeetingDetails/MeetingNoteBar';
 import { AssistantHistoryPanel } from '@/components/MeetingDetails/AssistantHistoryPanel';
 import { MeetingDetailsSplitView, type MeetingDetailsTab } from '@/components/MeetingDetails/MeetingDetailsSplitView';
 import { ModelConfig } from '@/components/ModelSettingsModal';
@@ -70,7 +71,8 @@ export default function PageContent({
   const autoGenerationStartedMeetingIdRef = useRef<string | null>(null);
 
   // Sidebar context
-  const { serverAddress, saved } = useSidebar();
+  const { serverAddress, saved, refetchMeetings } = useSidebar();
+  const [noteReloadKey, setNoteReloadKey] = useState(0);
 
   // Get model config from ConfigContext
   const { modelConfig, setModelConfig, isModelConfigLoading } = useConfig();
@@ -195,6 +197,14 @@ export default function PageContent({
       className="flex flex-col h-screen min-w-0 bg-gray-50"
     >
       <MeetingSavedHeader meetingId={meeting.id} title={meetingData.meetingTitle} reloadKey={saved}>
+      <MeetingNoteBar
+        meetingId={meeting.id}
+        onFinished={(title) => {
+          meetingData.updateMeetingTitle(title);
+          void refetchMeetings();
+          setNoteReloadKey((key) => key + 1);
+        }}
+      />
       <div className="flex flex-1 min-w-0 overflow-hidden">
         <MeetingDetailsSplitView
           activeTab={activeTab}
@@ -254,7 +264,7 @@ export default function PageContent({
               onOpenModelSettings={handleRegisterModalOpen}
             />
           }
-          assistant={<AssistantHistoryPanel meetingId={meeting.id} />}
+          assistant={<AssistantHistoryPanel meetingId={meeting.id} reloadKey={noteReloadKey} />}
         />
       </div>
       </MeetingSavedHeader>

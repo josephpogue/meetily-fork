@@ -2,9 +2,16 @@ import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 const originalService = { ...await import('../../src/services/assistantService') };
+const originalSidebar = { ...await import('../../src/components/Sidebar/SidebarProvider') };
 afterAll(() => {
   mock.module('../../src/services/assistantService', () => originalService);
+  mock.module('../../src/components/Sidebar/SidebarProvider', () => originalSidebar);
 });
+
+// NoteBar renames the meeting and refreshes the sidebar list through useSidebar.
+mock.module('../../src/components/Sidebar/SidebarProvider', () => ({
+  useSidebar: () => ({ refetchMeetings: async () => {} }),
+}));
 
 // The real AssistantProvider runs; only the Tauri-facing service is replaced.
 let noteListener: ((note: unknown) => void) | undefined;
@@ -69,13 +76,13 @@ describe('NoteBar project picker', () => {
     await act(async () => { select().props.onChange({ target: { value: '' } }); });
     expect(text()).toContain('Save keeps the note without a project.');
     await act(async () => { saveButton().props.onClick(); });
-    expect(saveNote).toHaveBeenCalledWith(null);
+    expect(saveNote).toHaveBeenCalledWith(null, null);
   });
 
   test('Save passes the suggested slug, then the saved line names it', async () => {
     await showNote('ready');
     await act(async () => { saveButton().props.onClick(); });
-    expect(saveNote).toHaveBeenCalledWith('broadcom-pnc-bank');
+    expect(saveNote).toHaveBeenCalledWith('broadcom-pnc-bank', null);
     await showNote('saved');
     expect(text()).toContain('Note saved to broadcom-pnc-bank.');
   });
@@ -109,7 +116,7 @@ describe('NoteBar project picker', () => {
     await showNote('ready');
     expect(select().props.value).toBe('foo');
     await act(async () => { saveButton().props.onClick(); });
-    expect(saveNote).toHaveBeenCalledWith('foo');
+    expect(saveNote).toHaveBeenCalledWith('foo', null);
   });
 
   test('the pick resets to the suggestion once the note goes back to idle', async () => {
@@ -170,7 +177,7 @@ describe('NoteBar save and project list failures', () => {
     expect(text()).not.toContain('Suggested from the brief');
     expect(saveButton().props.disabled).toBeFalsy();
     await act(async () => { saveButton().props.onClick(); });
-    expect(saveNote).toHaveBeenCalledWith(null);
+    expect(saveNote).toHaveBeenCalledWith(null, null);
   });
 
   test('an empty project list gets its own hint', async () => {

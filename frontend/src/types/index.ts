@@ -329,6 +329,30 @@ export interface MeetingAssistantMeta {
   filedAt: string | null;
 }
 
+/** A saved meeting's page note (Rust: assistant/meeting_note.rs, event "assistant-meeting-note"). */
+export interface MeetingNote {
+  meetingId: string;
+  state: 'idle' | 'drafting' | 'ready' | 'failed' | 'saved' | 'filed';
+  /** The preview; '' unless ready. */
+  markdown: string;
+  /** Failed: the reason; null in every other state. */
+  error: string | null;
+  /** What the Title box can show; null when there is no title to offer. */
+  titles: TitleSuggestions | null;
+  /** The vault's project slugs for the Project dropdown. */
+  projects: string[];
+  /** The writer's project pick, only when it is on `projects`. */
+  suggestedProject: string | null;
+  /** Saved only: the project it was filed under; null for no project. */
+  savedProject: string | null;
+  /** Where the note sits once filed (here or earlier); null otherwise. */
+  filed: { project: string | null; notePath: string; filedAt: string } | null;
+  /** True while this meeting is the call that just ended in the live assistant. */
+  liveMeeting: boolean;
+  /** The meeting's name in the database now. */
+  meetingTitle: string;
+}
+
 // Call apps Meetily can detect and record on their own (meeting-detect feature).
 export type CallApp = 'zoom' | 'teams';
 
