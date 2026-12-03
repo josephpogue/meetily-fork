@@ -2478,7 +2478,7 @@ mod tests {
     #[tokio::test]
     async fn a_brief_set_while_the_lanes_open_becomes_the_session_brief() {
         let home = std::env::temp_dir().join(format!("core-brief-race-{}", uuid::Uuid::new_v4()));
-        let wiki = home.join("brain/wiki/Wiki");
+        let wiki = home.join("brain/wiki/wiki");
         std::fs::create_dir_all(wiki.join("Projects")).unwrap();
         std::fs::write(wiki.join("index.md"), "[[Projects/fesco]]").unwrap();
         std::fs::write(wiki.join("Projects/fesco.md"), "FESCO PAGE TEXT").unwrap();
@@ -2568,7 +2568,7 @@ mod tests {
     #[tokio::test]
     async fn a_brief_cleared_while_the_lanes_open_wins() {
         let home = std::env::temp_dir().join(format!("core-brief-clear-{}", uuid::Uuid::new_v4()));
-        let wiki = home.join("brain/wiki/Wiki");
+        let wiki = home.join("brain/wiki/wiki");
         std::fs::create_dir_all(wiki.join("Projects")).unwrap();
         std::fs::write(wiki.join("index.md"), "[[Projects/fesco]]").unwrap();
         std::fs::write(wiki.join("Projects/fesco.md"), "FESCO PAGE TEXT").unwrap();
@@ -2975,8 +2975,8 @@ mod tests {
     #[tokio::test]
     async fn the_draft_sees_the_project_list_and_its_pick_is_the_suggestion_only_when_listed() {
         let vault = git_vault();
-        std::fs::write(vault.path().join("Wiki/Projects/mission.md"), "# M\n\nGroup.\n").unwrap();
-        std::fs::write(vault.path().join("Wiki/Projects/mission-control-ui.md"), "# UI\n\nSub-page.\n").unwrap();
+        std::fs::write(vault.path().join("wiki/Projects/mission.md"), "# M\n\nGroup.\n").unwrap();
+        std::fs::write(vault.path().join("wiki/Projects/mission-control-ui.md"), "# UI\n\nSub-page.\n").unwrap();
         for (pick, expected) in [("mission-control", Some("mission-control")), ("mission-control-ui", None), ("none", None)] {
             let handle = AssistantHandle::new();
             let calls = Arc::new(StdMutex::new(Vec::new()));
@@ -3286,8 +3286,8 @@ mod tests {
         run(&["init", "-q"]);
         run(&["config", "user.email", "t@example.com"]);
         run(&["config", "user.name", "T"]);
-        std::fs::create_dir_all(dir.path().join("Wiki/Projects")).unwrap();
-        std::fs::write(dir.path().join("Wiki/Projects/mission-control.md"), "# MC\n").unwrap();
+        std::fs::create_dir_all(dir.path().join("wiki/Projects")).unwrap();
+        std::fs::write(dir.path().join("wiki/Projects/mission-control.md"), "# MC\n").unwrap();
         run(&["add", "-A"]);
         run(&["commit", "-q", "-m", "seed"]);
         dir
@@ -3327,7 +3327,7 @@ mod tests {
         assert!(note.contains("## Brief\n\nMission Control review"));
         assert_eq!(note.matches("## Answered questions").count(), 1, "{note}");
         assert!(note.contains("- **What are your fees?** Ten percent of rent. (On the call)"));
-        let page = std::fs::read_to_string(vault.path().join("Wiki/Projects/mission-control.md")).unwrap();
+        let page = std::fs::read_to_string(vault.path().join("wiki/Projects/mission-control.md")).unwrap();
         assert!(page.contains("## Meetings\n\n- "), "{page}");
         let meta = AssistantMetaRepository::get(&pool, "m1").await.unwrap().unwrap();
         assert_eq!(meta.vault_project.as_deref(), Some("mission-control"));

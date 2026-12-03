@@ -138,7 +138,7 @@ fn title_from_slug(slug: &str) -> String {
 // ---------------------------------------------------------------------
 
 fn projects_dir(vault_root: &Path) -> PathBuf {
-    vault_root.join("Wiki").join("Projects")
+    vault_root.join("wiki").join("Projects")
 }
 
 fn is_project_slug(name: &str) -> bool {
@@ -147,7 +147,7 @@ fn is_project_slug(name: &str) -> bool {
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-/// Slugs of the main pages in `<vault_root>/Wiki/Projects/*.md`, sorted,
+/// Slugs of the main pages in `<vault_root>/wiki/Projects/*.md`, sorted,
 /// kebab-case names only. A page is a sub-page, and left out, when two or more
 /// other pages' slugs plus "-" are prefixes of its slug: `broadcom` groups the
 /// client pages (`broadcom-pnc-bank`), which own their sub-pages
@@ -406,7 +406,7 @@ fn with_meeting_link(page: &str, date: &str, title: &str, stem: &str) -> Option<
 /// Files the meeting in the vault: `_sources/meetings/<date>-<slug>.md` and its
 /// `_transcript.md`, a `## Meetings` link on the chosen project's page, and one
 /// local git commit of exactly those files. A project that is not a page in
-/// `Wiki/Projects/` is refused before anything is written. `dry_run` writes and
+/// `wiki/Projects/` is refused before anything is written. `dry_run` writes and
 /// commits nothing and returns the paths it would have written. A git failure
 /// comes back as `Err`, never a panic.
 pub fn save_note(input: SaveInput) -> Result<Filed, String> {
@@ -735,14 +735,14 @@ mod tests {
     fn vault() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         init_git_repo(dir.path());
-        let projects = dir.path().join("Wiki/Projects");
+        let projects = dir.path().join("wiki/Projects");
         fs::create_dir_all(&projects).unwrap();
         fs::write(projects.join("broadcom-pnc-bank.md"), "# PNC\n\nAbout PNC.\n\n## Meetings\n\n- 2026-10-20: intro call: [[2026-10-20-pnc-intro]]\n\n## Notes\n\nlater\n").unwrap();
         fs::write(projects.join("mission-control.md"), "# MC\n").unwrap();
         fs::write(projects.join("README.md"), "x").unwrap();
         fs::write(projects.join(".hidden.md"), "x").unwrap();
         fs::write(projects.join("Notes Draft.md"), "x").unwrap();
-        fs::write(dir.path().join("Wiki/index.md"), "# Wiki\n- [[Projects/broadcom-pnc-bank]] PNC\n").unwrap();
+        fs::write(dir.path().join("wiki/index.md"), "# Wiki\n- [[Projects/broadcom-pnc-bank]] PNC\n").unwrap();
         git(dir.path(), &["add", "-A"]);
         git(dir.path(), &["commit", "-q", "-m", "seed"]);
         dir
@@ -794,7 +794,7 @@ mod tests {
     /// A vault with main pages and sub-pages, each page with front matter, an H1 and a first paragraph.
     fn picker_vault() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
-        let projects = dir.path().join("Wiki/Projects");
+        let projects = dir.path().join("wiki/Projects");
         fs::create_dir_all(&projects).unwrap();
         for (slug, h1, para) in [
             ("broadcom-pnc-bank", "PNC Bank", "VCF migration for PNC.\nSecond line."),
@@ -831,10 +831,10 @@ mod tests {
         assert!(!out.contains("wave-plan") && !out.contains("box-index"));
         assert!(!out.contains("MEETINGS JOSEPH FILED BEFORE"));
         let pnc = tempfile::tempdir().unwrap();
-        fs::create_dir_all(pnc.path().join("Wiki/Projects")).unwrap();
-        fs::write(pnc.path().join("Wiki/Projects/p.md"), "---\nk: v\n---\n# P\n\nLine one.\nLine two.\n\nNext paragraph.\n").unwrap();
+        fs::create_dir_all(pnc.path().join("wiki/Projects")).unwrap();
+        fs::write(pnc.path().join("wiki/Projects/p.md"), "---\nk: v\n---\n# P\n\nLine one.\nLine two.\n\nNext paragraph.\n").unwrap();
         assert!(picker_input(pnc.path(), None, &[]).ends_with("- p: Line one. Line two."));
-        fs::write(pnc.path().join("Wiki/Projects/p.md"), format!("# P\n\n{}\n", "word ".repeat(100))).unwrap();
+        fs::write(pnc.path().join("wiki/Projects/p.md"), format!("# P\n\n{}\n", "word ".repeat(100))).unwrap();
         assert_eq!(page_blurb(pnc.path(), "p").chars().count(), BLURB_CHARS);
         assert_eq!(picker_input(&dir.path().join("nowhere"), None, &[]), "");
     }
@@ -951,7 +951,7 @@ mod tests {
         assert!(note.trim_end().ends_with("A: Charlotte."), "code sections come last: {note}");
         assert_eq!(fs::read_to_string(&filed.transcript_path).unwrap(), "You: hi");
 
-        let page = fs::read_to_string(root.join("Wiki/Projects/broadcom-pnc-bank.md")).unwrap();
+        let page = fs::read_to_string(root.join("wiki/Projects/broadcom-pnc-bank.md")).unwrap();
         assert!(page.contains("- 2026-10-20: intro call: [[2026-10-20-pnc-intro]]\n- 2026-10-21: PNC sync with Jim: [[2026-10-21-pnc-sync]]\n\n## Notes"), "{page}");
 
         let mut files: Vec<String> = git(root, &["log", "-1", "--name-only", "--format="]).lines().map(String::from).collect();
@@ -959,9 +959,9 @@ mod tests {
         assert_eq!(
             files,
             vec![
-                "Wiki/Projects/broadcom-pnc-bank.md",
                 "_sources/meetings/2026-10-21-pnc-sync.md",
-                "_sources/meetings/2026-10-21-pnc-sync_transcript.md"
+                "_sources/meetings/2026-10-21-pnc-sync_transcript.md",
+                "wiki/Projects/broadcom-pnc-bank.md"
             ]
         );
         assert_eq!(git(root, &["log", "-1", "--format=%s"]).trim(), "Meeting note: pnc-sync");
@@ -1001,7 +1001,7 @@ mod tests {
         let note = fs::read_to_string(&second.note_path).unwrap();
         assert!(!note.contains("Linked projects"));
         assert!(note.contains("[[2026-10-21-pnc-sync-2_transcript]]"));
-        let page = fs::read_to_string(root.join("Wiki/Projects/broadcom-pnc-bank.md")).unwrap();
+        let page = fs::read_to_string(root.join("wiki/Projects/broadcom-pnc-bank.md")).unwrap();
         assert!(!page.contains("pnc-sync"), "the page is untouched without a project");
     }
 

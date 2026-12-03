@@ -68,8 +68,8 @@ fn git_vault() -> TempDir {
     run(&["init", "-q"]);
     run(&["config", "user.email", "t@example.com"]);
     run(&["config", "user.name", "T"]);
-    std::fs::create_dir_all(dir.path().join("Wiki/Projects")).unwrap();
-    std::fs::write(dir.path().join("Wiki/Projects/mission-control.md"), "# MC\n").unwrap();
+    std::fs::create_dir_all(dir.path().join("wiki/Projects")).unwrap();
+    std::fs::write(dir.path().join("wiki/Projects/mission-control.md"), "# MC\n").unwrap();
     run(&["add", "-A"]);
     run(&["commit", "-q", "-m", "seed"]);
     dir

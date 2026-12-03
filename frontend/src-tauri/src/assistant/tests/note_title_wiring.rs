@@ -34,7 +34,7 @@ async fn open_history(handle: &AssistantHandle) -> super::super::history::Histor
 }
 
 fn add_project_page(vault: &std::path::Path, slug: &str) {
-    std::fs::write(vault.join("Wiki/Projects").join(format!("{slug}.md")), format!("# {slug}\n")).unwrap();
+    std::fs::write(vault.join("wiki/Projects").join(format!("{slug}.md")), format!("# {slug}\n")).unwrap();
 }
 
 fn suggestions(current: &str) -> TitleSuggestions {
@@ -111,7 +111,7 @@ async fn a_save_that_fails_to_file_the_note_does_not_rename_and_the_retry_names_
         "the note is filed under _sources/meetings: {}",
         saved.note_path
     );
-    let page = std::fs::read_to_string(vault.path().join("Wiki/Projects/proj-b.md")).unwrap();
+    let page = std::fs::read_to_string(vault.path().join("wiki/Projects/proj-b.md")).unwrap();
     let meetings_line = page
         .split("## Meetings")
         .nth(1)
@@ -134,7 +134,7 @@ async fn a_successful_save_with_an_edited_title_renames_the_meeting_and_heads_th
     assert_eq!(db_title(&pool, "m1").await, "PNC - My Own Title 11/25/26");
     let note = std::fs::read_to_string(&saved.note_path).unwrap();
     assert_eq!(note.lines().next(), Some("# PNC - My Own Title 11/25/26"), "{note}");
-    let page = std::fs::read_to_string(vault.path().join("Wiki/Projects/proj-a.md")).unwrap();
+    let page = std::fs::read_to_string(vault.path().join("wiki/Projects/proj-a.md")).unwrap();
     assert!(page.contains("PNC - My Own Title 11/25/26"), "the project page line uses the title: {page}");
 }
 

@@ -55,6 +55,24 @@ fn answered(question: &str, answer: &str) -> AnsweredItem {
 // ---------------------------------------------------------------------
 
 #[test]
+fn startup_context_names_the_lowercase_wiki_paths_never_the_uppercase_folder() {
+    let home = tempfile::tempdir().unwrap();
+    let wiki = home.path().join("brain/wiki/wiki");
+    std::fs::create_dir_all(wiki.join("Projects")).unwrap();
+    std::fs::write(wiki.join("index.md"), "- [[Projects/fesco]] FESCO\n").unwrap();
+    std::fs::write(wiki.join("Projects/fesco.md"), "FESCO PAGE TEXT\n").unwrap();
+
+    let startup = crate::assistant::startup_context::Startup::load(home.path());
+    let (text, slug) = startup.render("FESCO discovery call");
+
+    assert_eq!(slug.as_deref(), Some("fesco"));
+    assert!(text.contains("FESCO PAGE TEXT"), "{text}");
+    assert!(text.contains("brain/wiki/wiki/index.md"), "{text}");
+    assert!(text.contains("brain/wiki/wiki/Projects/fesco.md"), "{text}");
+    assert!(!text.contains("brain/wiki/Wiki"), "{text}");
+}
+
+#[test]
 fn compose_example_a_qa_log_answered_and_open_no_picker() {
     let got = note::compose_draft_input(
         "Q: What are your fees?\nA: Ten percent of rent.",
@@ -348,7 +366,7 @@ async fn file_note_success_names_the_file_by_date_links_the_project_renames_and_
     assert!(text.contains("- Linked projects: [[mission-control]]"), "{text}");
     assert!(text.contains("- Ship on Tuesday"));
 
-    let page = std::fs::read_to_string(vault.path().join("Wiki/Projects/mission-control.md")).unwrap();
+    let page = std::fs::read_to_string(vault.path().join("wiki/Projects/mission-control.md")).unwrap();
     assert!(page.contains("- 2026-11-03: PNC - Agenda 12/2/26: [[2026-11-03-pnc-agenda]]"), "{page}");
 
     assert_eq!(title_of(&pool, "m1").await, "PNC - Agenda 12/2/26");
@@ -424,7 +442,7 @@ async fn file_note_dry_run_returns_paths_writes_no_file_no_meta_but_renames() {
     assert_eq!(saved.project.as_deref(), Some("mission-control"));
     assert!(!std::path::Path::new(&saved.note_path).exists(), "dry run writes no note");
     assert!(!vault.path().join("_sources").exists(), "dry run writes nothing in the vault");
-    let page = std::fs::read_to_string(vault.path().join("Wiki/Projects/mission-control.md")).unwrap();
+    let page = std::fs::read_to_string(vault.path().join("wiki/Projects/mission-control.md")).unwrap();
     assert_eq!(page, "# MC\n", "the project page is untouched");
     assert_eq!(title_of(&pool, "m1").await, "PNC - Agenda 12/2/26");
     assert_eq!(AssistantMetaRepository::get(&pool, "m1").await.unwrap(), None);
@@ -465,8 +483,8 @@ async fn file_note_into_a_vault_that_is_not_a_git_repo_fails_and_changes_nothing
     let pool = test_pool().await;
     add_meeting_at(&pool, "m1", "Zoom Meeting", None, STARTED).await;
     let vault = tempfile::tempdir().unwrap();
-    std::fs::create_dir_all(vault.path().join("Wiki/Projects")).unwrap();
-    std::fs::write(vault.path().join("Wiki/Projects/mission-control.md"), "# MC\n").unwrap();
+    std::fs::create_dir_all(vault.path().join("wiki/Projects")).unwrap();
+    std::fs::write(vault.path().join("wiki/Projects/mission-control.md"), "# MC\n").unwrap();
     let (d, f, s) = (draft(), facts(Some("Zoom Meeting")), suggestions("Zoom Meeting", false));
     let choice = TitleChoice { text: "PNC - Agenda 12/2/26".into(), edited: false };
 
