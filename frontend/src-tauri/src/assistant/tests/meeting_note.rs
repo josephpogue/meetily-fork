@@ -97,8 +97,8 @@ fn git_vault() -> TempDir {
     run(&["init", "-q"]);
     run(&["config", "user.email", "t@example.com"]);
     run(&["config", "user.name", "T"]);
-    std::fs::create_dir_all(dir.path().join("Wiki/Projects")).unwrap();
-    std::fs::write(dir.path().join("Wiki/Projects/mission-control.md"), "# MC\n").unwrap();
+    std::fs::create_dir_all(dir.path().join("wiki/Projects")).unwrap();
+    std::fs::write(dir.path().join("wiki/Projects/mission-control.md"), "# MC\n").unwrap();
     run(&["add", "-A"]);
     run(&["commit", "-q", "-m", "seed"]);
     dir
@@ -272,7 +272,7 @@ impl Rig {
 
     fn assert_vault_untouched(&self) {
         assert!(!self.vault.path().join("_sources").exists(), "nothing filed in the vault");
-        assert_eq!(std::fs::read_to_string(self.vault.path().join("Wiki/Projects/mission-control.md")).unwrap(), "# MC\n");
+        assert_eq!(std::fs::read_to_string(self.vault.path().join("wiki/Projects/mission-control.md")).unwrap(), "# MC\n");
         assert_eq!(git_out(self.vault.path(), &["status", "--porcelain"]), "", "vault working tree is clean");
         assert_eq!(git_out(self.vault.path(), &["rev-list", "--count", "HEAD"]), "1", "no new commit");
     }
@@ -866,7 +866,7 @@ async fn save_4_success_files_the_note_dated_with_the_meeting_and_records_it() {
     assert!(note.contains("Canned note."), "{note}");
     let transcript = std::fs::read_to_string(saved.note_path.replace(".md", "_transcript.md")).unwrap();
     assert!(transcript.contains("Good morning team.") && transcript.contains("Kick off the storage review."), "{transcript}");
-    let page = std::fs::read_to_string(rig.vault.path().join("Wiki/Projects/mission-control.md")).unwrap();
+    let page = std::fs::read_to_string(rig.vault.path().join("wiki/Projects/mission-control.md")).unwrap();
     assert!(page.contains("## Meetings") && page.contains(&format!("[[{when}-test-mac-canned-note]]")), "{page}");
     assert_eq!(git_out(rig.vault.path(), &["rev-list", "--count", "HEAD"]), "2", "one commit for the filing");
 
@@ -881,6 +881,60 @@ async fn save_4_success_files_the_note_dated_with_the_meeting_and_records_it() {
     assert_eq!(out.saved_project.as_deref(), Some("mission-control"));
     assert_eq!(out.meeting_title, title);
     assert_eq!(rig.all_events().last().unwrap(), &out, "the saved event");
+}
+
+fn head_files(dir: &std::path::Path) -> Vec<String> {
+    let mut v: Vec<String> = git_out(dir, &["show", "--name-only", "--pretty=format:", "HEAD"])
+        .lines()
+        .filter(|l| !l.is_empty())
+        .map(str::to_string)
+        .collect();
+    v.sort();
+    v
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn save_4_a_project_filing_commits_the_lowercase_wiki_page_with_the_note_and_transcript() {
+    let rig = Rig::new(vec![], false).await;
+    rig.ts().await;
+    rig.ready(TS_ID).await;
+    let names: Vec<String> = std::fs::read_dir(rig.vault.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+        .collect();
+    assert!(names.iter().any(|n| n == "wiki") && !names.iter().any(|n| n == "Wiki"), "fixture folder is lowercase: {names:?}");
+
+    let when = ymd(TS_CREATED);
+    let title = format!("Storage Discovery {}", mdy(TS_CREATED));
+    let res = save(&rig.env, TS_ID, Some("mission-control".to_string()), tc(&title, false)).await;
+    let saved = res.expect("save must succeed in a lowercase wiki vault");
+
+    let mut want = vec![
+        format!("_sources/meetings/{when}-test-mac-canned-note.md"),
+        format!("_sources/meetings/{when}-test-mac-canned-note_transcript.md"),
+        "wiki/Projects/mission-control.md".to_string(),
+    ];
+    want.sort();
+    assert_eq!(head_files(rig.vault.path()), want);
+    let page = std::fs::read_to_string(rig.vault.path().join("wiki/Projects/mission-control.md")).unwrap();
+    assert!(page.contains("## Meetings"), "{page}");
+    assert!(std::path::Path::new(&saved.note_path).exists());
+    assert_eq!(git_out(rig.vault.path(), &["status", "--porcelain"]), "", "nothing left uncommitted");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn save_4_no_project_commits_only_the_note_and_transcript() {
+    let rig = Rig::new(vec![], false).await;
+    rig.ts().await;
+    rig.ready(TS_ID).await;
+    let when = ymd(TS_CREATED);
+    save(&rig.env, TS_ID, None, tc(&format!("Storage Discovery {}", mdy(TS_CREATED)), false)).await.expect("save");
+    let mut want = vec![
+        format!("_sources/meetings/{when}-test-mac-canned-note.md"),
+        format!("_sources/meetings/{when}-test-mac-canned-note_transcript.md"),
+    ];
+    want.sort();
+    assert_eq!(head_files(rig.vault.path()), want);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -902,7 +956,7 @@ async fn save_4_no_project_files_the_note_with_no_page_link() {
     let saved = save(&rig.env, TS_ID, None, tc(&format!("Storage Discovery {}", mdy(TS_CREATED)), false)).await.unwrap();
     assert_eq!(saved.project, None);
     assert!(std::path::Path::new(&saved.note_path).exists());
-    assert_eq!(std::fs::read_to_string(rig.vault.path().join("Wiki/Projects/mission-control.md")).unwrap(), "# MC\n");
+    assert_eq!(std::fs::read_to_string(rig.vault.path().join("wiki/Projects/mission-control.md")).unwrap(), "# MC\n");
     let out = get(&rig.env, TS_ID).await.unwrap();
     assert_eq!((out.state.as_str(), out.saved_project), ("saved", None));
     let meta = AssistantMetaRepository::get(&rig.pool, TS_ID).await.unwrap().unwrap();
