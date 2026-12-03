@@ -238,7 +238,7 @@ const ANSWERED_HEADING: &str = "## Answered questions";
 const QA_HEADING: &str = "## Q&A log";
 
 /// Rows of kind question or for_you that hold an answer, oldest answer first.
-fn answered_from_rows(rows: &[AssistantItem]) -> Vec<AnsweredItem> {
+pub fn answered_from_rows(rows: &[AssistantItem]) -> Vec<AnsweredItem> {
     let answered_at = |r: &AssistantItem| r.answered_call_time.unwrap_or(r.call_time);
     let mut kept: Vec<&AssistantItem> = rows
         .iter()
@@ -261,12 +261,45 @@ fn answered_from_rows(rows: &[AssistantItem]) -> Vec<AnsweredItem> {
 }
 
 /// The Q&A log: settled answer and ask cards, `Q: ...` then `A: ...`.
-fn qa_log_from_rows(rows: &[AssistantItem]) -> String {
+pub fn qa_log_from_rows(rows: &[AssistantItem]) -> String {
     rows.iter()
         .filter(|r| matches!(r.kind.as_str(), "answer" | "ask") && matches!(r.phase.as_str(), "checked" | "corrected"))
         .map(|r| format!("Q: {}\nA: {}", r.question, r.lead))
         .collect::<Vec<_>>()
         .join("\n\n")
+}
+
+/// The open questions a saved meeting ended with: rows of kind question or
+/// for_you whose answer is empty, in row order. To-dos never appear.
+pub fn open_from_rows(rows: &[AssistantItem]) -> Vec<String> {
+    rows.iter()
+        .filter(|r| matches!(r.kind.as_str(), "question" | "for_you") && r.answer.trim().is_empty())
+        .map(|r| r.question.clone())
+        .collect()
+}
+
+/// The Q&A LOG part of a note draft's prompt: the Q&A log, then the answered
+/// questions, then the open ones, then the project picker, each block only
+/// when it has content. The live draft and the meeting page's draft both
+/// build their input here.
+pub fn compose_draft_input(qa_log: &str, answered: &[AnsweredItem], open: &[String], picker: &str) -> String {
+    let mut out = qa_log.to_string();
+    if !answered.is_empty() {
+        let list = answered
+            .iter()
+            .map(|a| format!("- {} Answer: {}", a.question, a.answer))
+            .collect::<Vec<_>>()
+            .join("\n");
+        out = format!("{}\n\nQUESTIONS ANSWERED DURING THE CALL:\n{}", out, list);
+    }
+    if !open.is_empty() {
+        let list = open.iter().map(|q| format!("- {}", q)).collect::<Vec<_>>().join("\n");
+        out = format!("{}\n\nSUGGESTED QUESTIONS STILL OPEN AT THE END:\n{}", out, list);
+    }
+    if !picker.is_empty() {
+        out = format!("{}\n\n{}", out, picker);
+    }
+    out
 }
 
 /// `## Answered questions` then `## Q&A log`, each only when it has content,

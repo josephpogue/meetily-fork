@@ -504,6 +504,21 @@ pub fn write_folder_file(
     std::fs::rename(&tmp, folder_file(folder))
 }
 
+/// A saved meeting's transcript text, one line per transcripts row, ordered
+/// by where each line sits in the recording (audio_start_time, rows without
+/// one last, then timestamp). Text only: no times, no speakers. Empty when
+/// the meeting has no rows.
+pub async fn saved_transcript(pool: &SqlitePool, meeting_id: &str) -> Result<String, String> {
+    let lines = sqlx::query_scalar::<_, String>(
+        "SELECT transcript FROM transcripts WHERE meeting_id = ? ORDER BY audio_start_time IS NULL, audio_start_time, timestamp",
+    )
+    .bind(meeting_id)
+    .fetch_all(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(lines.join("\n"))
+}
+
 pub async fn folder_path_of(pool: &SqlitePool, meeting_id: &str) -> Option<String> {
     sqlx::query_scalar::<_, Option<String>>("SELECT folder_path FROM meetings WHERE id = ?")
         .bind(meeting_id)
