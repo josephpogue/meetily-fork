@@ -4,8 +4,8 @@
 set -euo pipefail
 export PATH="$HOME/.cargo/bin:$PATH"
 export CARGO_TARGET_DIR="$HOME/.cache/meetily-fork/test-target"
-# llama.cpp's bundled web server does not compile against Homebrew's OpenSSL 4; the helper does not use it.
-export CMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON
+# llama.cpp's bundled web server does not compile against Homebrew's OpenSSL 4, so CMake is pointed at OpenSSL 3.
+export OPENSSL_ROOT_DIR="$(brew --prefix openssl@3)"
 cd "$(dirname "$0")/.."
 # Tauri refuses to build without its two sidecar programs: ffmpeg is fetched by build.rs, llama-helper is built here.
 triple=$(rustc -vV | sed -n 's/^host: //p')
