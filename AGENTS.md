@@ -122,3 +122,7 @@ Before a PR, user-mock walks the app in a throwaway test Mac: `testenv/README.md
 ## Key Files Reference
 
 The per-area entry points (core coordination, audio system, UI components, Whisper integration) live in `docs/architecture.md`. **Read `docs/architecture.md` when you need the entry point for an area you have not touched before.**
+
+## Test gate
+
+The PR gate is `test-gate run`, the recipe in `.claude/gate.json`: the Rust tests (`factory/rust.sh`, `cargo test`) on this Mac, then `bun test` and the script tests in the image `factory/test.Dockerfile` (`factory/full.sh`).
