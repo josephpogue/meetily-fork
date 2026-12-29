@@ -1,0 +1,13 @@
+#!/bin/bash
+# The Rust tests (`cargo test`). They need macOS (Metal, cidre), so they run on this Mac as the `fast` tier, through
+# the machine's heavy job queue. The build folder is shared by all worktrees, so only the first run builds everything.
+set -euo pipefail
+export PATH="$HOME/.cargo/bin:$PATH"
+export CARGO_TARGET_DIR="$HOME/.cache/meetily-fork/test-target"
+cd "$(dirname "$0")/.."
+# Tauri refuses to build without its two sidecar programs: ffmpeg is fetched by build.rs, llama-helper is built here.
+triple=$(rustc -vV | sed -n 's/^host: //p')
+cargo build --locked -p llama-helper
+mkdir -p frontend/src-tauri/binaries
+cp "$CARGO_TARGET_DIR/debug/llama-helper" "frontend/src-tauri/binaries/llama-helper-$triple"
+cargo test --locked --workspace
