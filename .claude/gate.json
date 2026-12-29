@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "gate_files": [
+    "factory/test.Dockerfile",
+    "factory/full.sh",
+    "factory/rust.sh",
+    ".claude/gate.json"
+  ],
+  "recipe": {
+    "where": "apptest01",
+    "setup": "true",
+    "image": {
+      "dockerfile": "factory/test.Dockerfile",
+      "inputs": [
+        "frontend/package.json",
+        "frontend/pnpm-lock.yaml"
+      ]
+    },
+    "tiers": {
+      "fast": "heavy-slot run tests -- bash factory/rust.sh",
+      "full": "bash factory/full.sh"
+    },
+    "files": {
+      "full": [
+        "frontend/tests/**/*.test.ts",
+        "frontend/tests/**/*.test.tsx",
+        "frontend/tests/**/*.test.js",
+        "frontend/tests/**/*.test.mjs",
+        "frontend/src/**/*.test.ts",
+        "scripts/test_*.py",
+        "scripts/assistant-backfill/test_*.py"
+      ]
+    },
+    "required": [
+      "fast",
+      "full"
+    ],
+    "after_merge": [
+      "full"
+    ]
+  }
+}

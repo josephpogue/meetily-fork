@@ -80,3 +80,6 @@ frontend/src-tauri/binaries/
 # Test environment: generated build output and installed UI-driver packages
 testenv/build/
 testenv/ui/node_modules/
+
+# Python
+__pycache__/
