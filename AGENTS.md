@@ -125,4 +125,4 @@ The per-area entry points (core coordination, audio system, UI components, Whisp
 
 ## Test gate
 
-The PR gate is `test-gate run`, the recipe in `.claude/gate.json`: the Rust tests (`factory/rust.sh`, `cargo test`) on this Mac, then `bun test` and the script tests in the image `factory/test.Dockerfile` (`factory/full.sh`).
+The PR gate is `test-gate run`, the recipe in `.claude/gate.json`: the Rust tests (`factory/rust.sh`, `cargo test` with an empty HOME, so no test reads this Mac's vault) on this Mac, then `bun test` and the script tests in the image `factory/test.Dockerfile` (`factory/full.sh`).

@@ -12,4 +12,9 @@ triple=$(rustc -vV | sed -n 's/^host: //p')
 cargo build --locked -p llama-helper
 mkdir -p frontend/src-tauri/binaries
 cp "$CARGO_TARGET_DIR/debug/llama-helper" "frontend/src-tauri/binaries/llama-helper-$triple"
-cargo test --locked --workspace
+# The test programs get an empty HOME. The app reads `~/brain/vault` when no vault is set, so without this a test
+# reads this Mac's real vault, and a large one makes a note redraft slower than the tests wait.
+home=$(mktemp -d)
+trap 'rm -rf "$home"' EXIT
+runner="CARGO_TARGET_$(echo "$triple" | tr 'a-z-' 'A-Z_')_RUNNER"
+env "$runner=env HOME=$home" cargo test --locked --workspace
